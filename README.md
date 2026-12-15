@@ -86,6 +86,7 @@ polos atau JSON singkat; parser di `irrigation-core` menerima:
 ```text
 smart-irrigation-kelompok3/
 ├── irrigation-core/   Logika murni (kalibrasi, hysteresis, DHT, perintah, JSON) + unit test
+├── scripts/           Helper Windows (windows-build-flash.ps1)
 └── firmware/          Driver ESP32 DevKit V1: ADC, DHT22, pulsa flow, relay, Wi-Fi/HTTP
 ```
 
@@ -115,6 +116,100 @@ laptop ini** karena toolchain Xtensa belum terpasang dan board belum
 tersambung USB — compile pertama dengan esp-hal 0.23 kemungkinan perlu
 penyesuaian kecil pada API Wi-Fi bila versi crate berubah. Itu dicatat
 terang-terangan, bukan disembunyikan.
+
+## Cara pakai di Windows (native, tanpa WSL)
+
+Di Windows 10/11 64-bit proyek ini dipakai secara native lewat
+PowerShell. WSL2 **tidak diperlukan** — flashing lewat USB serial justru
+lebih langsung di Windows, sedangkan di WSL2 perangkat USB harus
+di-attach dulu dan espflash memiliki batasan khusus untuk peripheral
+USB_SERIAL_JTAG.
+
+### 1. Pasang prasyarat (sekali saja)
+
+1. **Git for Windows** untuk clone repo (atau unduh ZIP dari GitHub).
+2. **Rustup**: unduh `rustup-init.exe` dari situs resmi Rust dan jalankan
+   dengan pilihan default (host MSVC `x86_64-pc-windows-msvc`).
+3. **Visual Studio Build Tools** dengan workload *Desktop development
+   with C++* — dibutuhkan linker `link.exe` saat `cargo install`.
+   Tanpa ini biasanya muncul error `link.exe not found`.
+   Python tidak wajib (itu hanya kebutuhan jalur ESP-IDF/C).
+
+Setelah setiap pemasangan, tutup PowerShell lama dan buka yang baru agar
+PATH ikut ter-refresh. Clone repo ke folder tanpa spasi, misalnya
+`C:\dev\smart-irrigation-kelompok3`.
+
+### 2. Pasang toolchain ESP32 dan espflash
+
+Di PowerShell dari root repo:
+
+```powershell
+Invoke-WebRequest 'https://github.com/esp-rs/espup/releases/latest/download/espup-x86_64-pc-windows-msvc.exe' -OutFile .\espup.exe
+.\espup.exe install -t esp32
+rustup update stable
+cargo install espflash --locked
+```
+
+- `espup install -t esp32` hanya memasang toolchain untuk ESP32 klasik
+  (target proyek ini), jadi unduhannya lebih kecil daripada default semua chip.
+- Di Windows, espup menyuntikkan environment variable ke sistem secara
+  otomatis — tidak perlu `source` file seperti di Linux. Cukup tutup
+  PowerShell lalu buka lagi.
+- `cargo install espflash --locked` butuh rustc yang cukup baru; kalau
+  ditolak karena versi, jalankan `rustup update stable` dulu.
+- Pastikan `%USERPROFILE%\.cargo\bin` sudah ada di PATH (biasanya sudah
+  diatur installer rustup).
+
+### 3. Driver USB dan cek COM port
+
+1. Colok ESP32 dengan kabel USB **data** (bukan charge-only).
+2. Buka *Device Manager* → *Ports (COM & LPT)*. Board DevKit V1 akan
+   muncul sebagai USB-SERIAL CH340 atau Silicon Labs CP210x, tergantung
+   varian chip USB pada board. Bila muncul *Unknown device*, pasang
+   driver sesuai chip tersebut (CH340 dari WCH / CP210x dari Silicon Labs).
+3. Cek port dari PowerShell:
+
+   ```powershell
+   espflash list-ports
+   ```
+
+   Catat nomor portnya, misalnya `COM5`.
+
+### 4. Build, flash, dan monitor
+
+Cara paling mudah: script PowerShell yang sudah disediakan. Script
+menanyakan SSID dan password (prompt password tersembunyi), menampilkan
+daftar port, lalu build + flash + monitor dalam satu jalan:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\windows-build-flash.ps1
+```
+
+Port tertentu bila perlu: tambahkan `-Port COM5` di belakang nama script.
+
+Cara manual yang setara:
+
+```powershell
+cd firmware
+$env:IRR_WIFI_SSID = "NamaWiFi"
+$env:IRR_WIFI_PASSWORD = "PasswordWiFi"
+$env:ESPFLASH_PORT = "COM5"   # hanya bila port tidak terdeteksi otomatis
+cargo run --release
+```
+
+Catatan penting: nama dan password Wi-Fi dibaca saat compile
+(`option_env!`). Bila firmware pernah ter-build dengan kredensial lama,
+sentuh file sumbernya supaya ikut ter-build ulang dengan nilai baru:
+
+```powershell
+(Get-Item .\src\main.rs).LastWriteTime = Get-Date
+```
+
+Selama flashing, bila espflash gagal tersambung (*failed to connect*),
+tahan tombol **BOOT** pada board saat proses koneksi dimulai. Monitor
+serial berhenti dengan **Ctrl+C**. Alamat server Tim 1 tetap diganti di
+konstanta `SERVER_IP` pada `firmware/src/main.rs` mengikuti IP server
+di jaringan yang sama (cek dengan `ipconfig` di PC server).
 
 ## Tes logika inti (di laptop, tanpa ESP32)
 
