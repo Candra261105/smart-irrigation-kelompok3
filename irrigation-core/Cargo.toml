@@ -1,0 +1,7 @@
+[package]
+name = "irrigation-core"
+version = "0.1.0"
+edition = "2021"
+description = "Logika inti Smart Irrigation Kelompok 3 (murni, dapat dites di host)"
+
+[dependencies]

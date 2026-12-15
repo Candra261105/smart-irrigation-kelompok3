@@ -1,0 +1,26 @@
+[package]
+name = "smart-irrigation-esp32"
+version = "0.1.0"
+edition = "2021"
+description = "Firmware Smart Irrigation Kelompok 3 untuk ESP32 DevKit V1 (Rust)"
+publish = false
+
+[[bin]]
+name = "smart-irrigation-esp32"
+path = "src/main.rs"
+
+[dependencies]
+esp-hal = { version = "0.23", features = ["esp32", "unstable", "embassy"] }
+esp-wifi = { version = "0.14", features = ["esp32", "unstable", "embassy"] }
+esp-println = { version = "0.13", features = ["esp32"] }
+embassy-executor = { version = "0.6", features = ["nightly"] }
+embassy-time = { version = "0.3", features = ["nightly"] }
+embassy-net = { version = "0.6", features = ["tcp", "udp", "dns", "proto-ipv4", "medium-ethernet"] }
+critical-section = "1"
+static-cell = "2"
+nb = "1"
+irrigation-core = { path = "../irrigation-core" }
+
+[profile.release]
+opt-level = "s"
+debug = true
